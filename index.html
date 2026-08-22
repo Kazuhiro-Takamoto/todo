@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Todo</title>
+<style>
+  :root {
+    color-scheme: light dark;
+  }
+  html, body {
+    height: 100%;
+    margin: 0;
+  }
+  body {
+    display: flex;
+    justify-content: center;
+    background: #111827;
+    font-family: "Consolas", "SFMono-Regular", "Cascadia Mono", "MS Gothic", monospace;
+    color: #f9fafb;
+    padding: 2rem 1rem;
+    box-sizing: border-box;
+  }
+  .app {
+    width: 100%;
+    max-width: 480px;
+  }
+  h1 {
+    font-size: 1.75rem;
+    margin: 0 0 1.25rem;
+    letter-spacing: 0.05em;
+  }
+  .add-row {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+  .add-row input {
+    flex: 1;
+    background: #1f2937;
+    border: 1px solid #374151;
+    color: #f9fafb;
+    font-family: inherit;
+    font-size: 1rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: 6px;
+    outline: none;
+  }
+  .add-row input:focus {
+    border-color: #60a5fa;
+  }
+  .add-row button {
+    background: #2563eb;
+    border: none;
+    color: #f9fafb;
+    font-family: inherit;
+    font-size: 1rem;
+    padding: 0.6rem 1rem;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .add-row button:hover {
+    background: #1d4ed8;
+  }
+  .filters {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+  .filters button {
+    background: transparent;
+    border: 1px solid #374151;
+    color: #9ca3af;
+    font-family: inherit;
+    font-size: 0.85rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .filters button.active {
+    background: #374151;
+    color: #f9fafb;
+    border-color: #4b5563;
+  }
+  ul.list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  li.item {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    background: #1f2937;
+    border: 1px solid #374151;
+    border-radius: 6px;
+    padding: 0.6rem 0.75rem;
+  }
+  li.item input[type="checkbox"] {
+    width: 1.1rem;
+    height: 1.1rem;
+    flex-shrink: 0;
+    accent-color: #2563eb;
+    cursor: pointer;
+  }
+  li.item .text {
+    flex: 1;
+    word-break: break-word;
+    cursor: text;
+  }
+  li.item.done .text {
+    text-decoration: line-through;
+    color: #6b7280;
+  }
+  li.item .delete {
+    background: transparent;
+    border: none;
+    color: #6b7280;
+    font-size: 1.1rem;
+    cursor: pointer;
+    line-height: 1;
+    padding: 0.15rem 0.35rem;
+  }
+  li.item .delete:hover {
+    color: #f87171;
+  }
+  .empty {
+    color: #6b7280;
+    text-align: center;
+    padding: 2rem 0;
+    font-size: 0.9rem;
+  }
+  .footer {
+    margin-top: 1rem;
+    color: #6b7280;
+    font-size: 0.8rem;
+    display: flex;
+    justify-content: space-between;
+  }
+  .footer button {
+    background: transparent;
+    border: none;
+    color: #6b7280;
+    font-family: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+    text-decoration: underline;
+  }
+  .footer button:hover {
+    color: #f9fafb;
+  }
+</style>
+</head>
+<body>
+  <div class="app">
+    <h1>Todo</h1>
+    <div class="add-row">
+      <input id="input" type="text" placeholder="やることを入力..." autofocus>
+      <button id="addBtn">追加</button>
+    </div>
+    <div class="filters">
+      <button class="filter-btn active" data-filter="all">すべて</button>
+      <button class="filter-btn" data-filter="active">未完了</button>
+      <button class="filter-btn" data-filter="done">完了</button>
+    </div>
+    <ul class="list" id="list"></ul>
+    <div class="empty" id="empty" style="display:none;">タスクはありません</div>
+    <div class="footer">
+      <span id="count"></span>
+      <button id="clearDone">完了済みを削除</button>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'todo-app-items';
+    let items = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    let filter = 'all';
+
+    const listEl = document.getElementById('list');
+    const emptyEl = document.getElementById('empty');
+    const countEl = document.getElementById('count');
+    const inputEl = document.getElementById('input');
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    }
+
+    function addItem(text) {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      items.push({ id: Date.now() + Math.random(), text: trimmed, done: false });
+      save();
+      render();
+    }
+
+    function toggleItem(id) {
+      const item = items.find(i => i.id === id);
+      if (item) item.done = !item.done;
+      save();
+      render();
+    }
+
+    function deleteItem(id) {
+      items = items.filter(i => i.id !== id);
+      save();
+      render();
+    }
+
+    function editItem(id, newText) {
+      const trimmed = newText.trim();
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+      if (!trimmed) {
+        deleteItem(id);
+        return;
+      }
+      item.text = trimmed;
+      save();
+      render();
+    }
+
+    function clearDone() {
+      items = items.filter(i => !i.done);
+      save();
+      render();
+    }
+
+    function filteredItems() {
+      if (filter === 'active') return items.filter(i => !i.done);
+      if (filter === 'done') return items.filter(i => i.done);
+      return items;
+    }
+
+    function render() {
+      listEl.innerHTML = '';
+      const visible = filteredItems();
+      emptyEl.style.display = visible.length === 0 ? 'block' : 'none';
+
+      for (const item of visible) {
+        const li = document.createElement('li');
+        li.className = 'item' + (item.done ? ' done' : '');
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = item.done;
+        checkbox.addEventListener('change', () => toggleItem(item.id));
+
+        const text = document.createElement('span');
+        text.className = 'text';
+        text.textContent = item.text;
+        text.contentEditable = 'true';
+        text.spellcheck = false;
+        text.addEventListener('blur', () => editItem(item.id, text.textContent));
+        text.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            text.blur();
+          }
+        });
+
+        const del = document.createElement('button');
+        del.className = 'delete';
+        del.textContent = '×';
+        del.addEventListener('click', () => deleteItem(item.id));
+
+        li.appendChild(checkbox);
+        li.appendChild(text);
+        li.appendChild(del);
+        listEl.appendChild(li);
+      }
+
+      const activeCount = items.filter(i => !i.done).length;
+      countEl.textContent = `${activeCount}件の未完了タスク`;
+    }
+
+    document.getElementById('addBtn').addEventListener('click', () => {
+      addItem(inputEl.value);
+      inputEl.value = '';
+      inputEl.focus();
+    });
+
+    inputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        addItem(inputEl.value);
+        inputEl.value = '';
+      }
+    });
+
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        filter = btn.dataset.filter;
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        render();
+      });
+    });
+
+    document.getElementById('clearDone').addEventListener('click', clearDone);
+
+    render();
+  </script>
+</body>
+</html>
